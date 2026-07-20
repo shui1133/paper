@@ -1,0 +1,418 @@
+{# -*- coding: utf-8 -*- #}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetFlow 異常流量分析報表 - {{ generated_at }}</title>
+<style>
+:root{
+  --bg:#F5F7FA; --panel:#FFFFFF; --ink:#2C3E50; --sub:#7F8C8D;
+  --border:#E5E9F0; --accent:#2E86DE;
+  --critical:#C0392B; --high:#E67E22; --medium:#F1C40F; --low:#7F8C8D;
+}
+*{box-sizing:border-box}
+body{
+  font-family:"Noto Sans TC","Microsoft JhengHei","微軟正黑體",Segoe UI,Arial,sans-serif;
+  margin:0; background:var(--bg); color:var(--ink); line-height:1.55;
+}
+header{
+  background:linear-gradient(135deg,#1F3A5F,#2E86DE);
+  color:#fff; padding:26px 32px; box-shadow:0 2px 8px rgba(0,0,0,.1);
+}
+header h1{margin:0 0 6px; font-size:24px; letter-spacing:1px;}
+header .meta{font-size:13px; opacity:.92}
+nav{
+  background:#1F3A5F; color:#cfe1ff;
+  padding:10px 32px; display:flex; gap:18px; flex-wrap:wrap; font-size:13px;
+  position:sticky; top:0; z-index:10;
+}
+nav a{color:#cfe1ff; text-decoration:none; padding:4px 8px; border-radius:4px}
+nav a:hover{background:rgba(255,255,255,.12); color:#fff}
+main{padding:24px 32px; max-width:1600px; margin:0 auto;}
+section{
+  background:var(--panel); border:1px solid var(--border); border-radius:8px;
+  padding:22px 24px; margin-bottom:22px; box-shadow:0 1px 3px rgba(0,0,0,.03);
+}
+section h2{
+  margin:0 0 16px; font-size:18px; color:#1F3A5F;
+  border-left:4px solid var(--accent); padding-left:10px;
+}
+/* KPI */
+.kpi-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px;}
+.kpi{
+  background:#F8FAFC; border:1px solid var(--border); border-radius:6px;
+  padding:14px 16px; text-align:center;
+}
+.kpi .label{font-size:12px; color:var(--sub); margin-bottom:6px}
+.kpi .value{font-size:24px; font-weight:600}
+.kpi.crit  .value{color:var(--critical)}
+.kpi.high  .value{color:var(--high)}
+.kpi.med   .value{color:var(--medium)}
+.kpi.low   .value{color:var(--low)}
+/* Chart */
+.chart-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(480px,1fr)); gap:16px;}
+.chart-box{border:1px solid var(--border); border-radius:6px; padding:10px; background:#fff}
+.chart-box h3{margin:4px 0 8px; font-size:14px; color:#1F3A5F}
+.chart-box img{max-width:100%; height:auto; display:block;}
+/* Badge */
+.badge{
+  display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px;
+  font-weight:600; color:#fff;
+}
+.badge-Critical{background:var(--critical)}
+.badge-High{background:var(--high)}
+.badge-Medium{background:var(--medium); color:#333}
+.badge-Low{background:var(--low)}
+.class-tag{
+  display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px;
+  color:#fff; background:#5D6D7E;
+}
+.tag-DataExfiltration{background:#8E44AD}
+.tag-C2Beaconing{background:#2C3E50}
+.tag-DDoS{background:#C0392B}
+.tag-BruteForce{background:#D35400}
+.tag-HostScanning{background:#16A085}
+.tag-PortScanning{background:#2980B9}
+.tag-UnknownAnomaly{background:#7F8C8D}
+/* Progress bar for risk score */
+.progress{
+  position:relative; width:110px; height:14px; background:#ECF0F1;
+  border-radius:7px; overflow:hidden;
+}
+.progress .bar{position:absolute; top:0; left:0; bottom:0;}
+.progress .text{
+  position:absolute; inset:0; text-align:center; font-size:11px;
+  line-height:14px; color:#333; font-weight:600;
+}
+/* Table */
+.toolbar{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; align-items:center;}
+.toolbar input, .toolbar select{
+  padding:6px 10px; border:1px solid var(--border); border-radius:4px;
+  font-family:inherit; font-size:13px;
+}
+.toolbar button{
+  padding:6px 12px; background:var(--accent); color:#fff; border:none;
+  border-radius:4px; cursor:pointer; font-size:13px;
+}
+.toolbar button:hover{background:#1F6BB5}
+table.detail{
+  width:100%; border-collapse:collapse; font-size:12px;
+}
+table.detail th, table.detail td{
+  border-bottom:1px solid var(--border); padding:8px 6px; text-align:left;
+  vertical-align:middle;
+}
+table.detail thead th{
+  background:#F1F5FA; color:#1F3A5F; font-weight:600; cursor:pointer;
+  position:sticky; top:0; user-select:none;
+}
+table.detail thead th:hover{background:#E1EAF5}
+table.detail tbody tr:nth-child(even){background:#FAFBFC}
+table.detail tbody tr:hover{background:#EEF5FE}
+table.detail .expand{cursor:pointer; color:var(--accent); font-weight:600;}
+tr.detail-row td{background:#F8FAFC; font-size:12px; padding:10px 14px;}
+tr.detail-row pre{margin:0; white-space:pre-wrap; word-break:break-all; font-family:Consolas,monospace; font-size:11px;}
+.pagination{margin-top:10px; display:flex; gap:6px; align-items:center; font-size:13px;}
+.pagination button{
+  padding:4px 10px; border:1px solid var(--border); background:#fff;
+  border-radius:4px; cursor:pointer;
+}
+.pagination button:disabled{opacity:.5; cursor:not-allowed}
+/* Recommendation */
+.rec-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px;}
+.rec{
+  border:1px solid var(--border); border-left:4px solid var(--accent);
+  border-radius:4px; padding:12px 14px; background:#F8FAFC;
+}
+.rec h4{margin:0 0 6px; font-size:14px}
+.rec p{margin:0; font-size:13px; color:#333}
+/* Appendix */
+details{border:1px solid var(--border); border-radius:4px; padding:8px 12px; margin-bottom:8px; background:#F8FAFC;}
+details summary{cursor:pointer; font-weight:600; color:#1F3A5F}
+details pre{margin:8px 0 0; font-size:12px; white-space:pre-wrap;}
+footer{padding:18px 32px; text-align:center; color:var(--sub); font-size:12px;}
+@media print{
+  nav{position:static}
+  section{page-break-inside:avoid}
+  .toolbar{display:none}
+  .pagination{display:none}
+  table.detail tbody tr{page-break-inside:avoid}
+}
+@media (max-width:768px){
+  header, main, nav{padding-left:16px; padding-right:16px}
+  .chart-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>NetFlow 異常流量偵測分析報表</h1>
+  <div class="meta">
+    產出時間：{{ generated_at }} ｜
+    資料範圍：{{ data_range_start }} ~ {{ data_range_end }} ｜
+    模型版本：{{ model_version }}
+  </div>
+</header>
+
+<nav>
+  <a href="#summary">摘要儀表板</a>
+  <a href="#charts">視覺化圖表</a>
+  <a href="#detail">異常明細</a>
+  <a href="#recommendation">建議處置</a>
+  <a href="#appendix">附錄</a>
+</nav>
+
+<main>
+
+<!-- (1) 摘要 -->
+<section id="summary">
+  <h2>摘要儀表板</h2>
+  <div class="kpi-grid">
+    <div class="kpi"><div class="label">總 Flow / Session 筆數</div><div class="value">{{ kpi.total_flows }}</div></div>
+    <div class="kpi"><div class="label">異常筆數</div><div class="value">{{ kpi.anomaly_count }}</div></div>
+    <div class="kpi"><div class="label">異常比例</div><div class="value">{{ kpi.anomaly_ratio }}</div></div>
+    <div class="kpi crit"><div class="label">Critical</div><div class="value">{{ kpi.critical }}</div></div>
+    <div class="kpi high"><div class="label">High</div><div class="value">{{ kpi.high }}</div></div>
+    <div class="kpi med"><div class="label">Medium</div><div class="value">{{ kpi.medium }}</div></div>
+    <div class="kpi low"><div class="label">Low</div><div class="value">{{ kpi.low }}</div></div>
+    <div class="kpi"><div class="label">涉及來源 IP</div><div class="value">{{ kpi.distinct_src_ip }}</div></div>
+  </div>
+</section>
+
+<!-- (2) 圖表 -->
+<section id="charts">
+  <h2>視覺化圖表</h2>
+  <div class="chart-grid">
+    {% for c in charts %}
+    <div class="chart-box">
+      <h3>{{ c.title }}</h3>
+      <img src="data:image/png;base64,{{ c.image_b64 }}" alt="{{ c.title }}"/>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- (3) 異常明細 -->
+<section id="detail">
+  <h2>異常流量明細</h2>
+  <div class="toolbar">
+    <input type="text" id="searchInput" placeholder="搜尋 IP / Port / 分類 ..." />
+    <select id="levelFilter">
+      <option value="">全部風險等級</option>
+      <option value="Critical">Critical</option>
+      <option value="High">High</option>
+      <option value="Medium">Medium</option>
+      <option value="Low">Low</option>
+    </select>
+    <select id="classFilter">
+      <option value="">全部攻擊分類</option>
+      {% for c in classifications %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+    </select>
+    <label>每頁
+      <select id="pageSize">
+        <option value="25">25</option>
+        <option value="50" selected>50</option>
+        <option value="100">100</option>
+        <option value="200">200</option>
+      </select>
+      筆
+    </label>
+    <button onclick="exportCSV()">匯出當前檢視 CSV</button>
+    <span id="rowInfo" style="margin-left:auto; color:#7F8C8D; font-size:12px"></span>
+  </div>
+
+  <table class="detail" id="detailTable">
+    <thead>
+      <tr>
+        <th data-key="idx">#</th>
+        <th data-key="timestamp">Timestamp</th>
+        <th data-key="src_ip">Source IP</th>
+        <th data-key="dst_ip">Destination IP</th>
+        <th data-key="port_proto">Port/Proto</th>
+        <th data-key="classification">攻擊分類</th>
+        <th data-key="risk_score">風險分數</th>
+        <th data-key="risk_level">等級</th>
+        <th data-key="anomaly_score">Anomaly</th>
+        <th data-key="consensus">共識</th>
+        <th data-key="reason">判定原因</th>
+        <th>詳情</th>
+      </tr>
+    </thead>
+    <tbody id="detailBody"></tbody>
+  </table>
+  <div class="pagination">
+    <button id="prevBtn">上一頁</button>
+    <span id="pageInfo"></span>
+    <button id="nextBtn">下一頁</button>
+  </div>
+</section>
+
+<!-- (5) 建議處置 -->
+<section id="recommendation">
+  <h2>建議處置措施</h2>
+  <div class="rec-grid">
+    {% for r in recommendations %}
+    <div class="rec">
+      <h4><span class="class-tag tag-{{ r.classification }}">{{ r.classification }}</span>
+          <span style="color:#7F8C8D; font-size:12px; margin-left:6px">
+            共 {{ r.count }} 筆
+          </span></h4>
+      <p>{{ r.text }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- (6) 附錄 -->
+<section id="appendix">
+  <h2>附錄</h2>
+  <details open><summary>資料處理統計</summary><pre>{{ appendix.clean_stats }}</pre></details>
+  <details><summary>模型參數</summary><pre>{{ appendix.model_params }}</pre></details>
+  <details><summary>特徵清單（{{ appendix.feature_count }} 維）</summary><pre>{{ appendix.features }}</pre></details>
+  <details><summary>攻擊分類規則門檻</summary><pre>{{ appendix.rules }}</pre></details>
+  <details><summary>風險評分權重</summary><pre>{{ appendix.risk_weights }}</pre></details>
+</section>
+
+</main>
+
+<footer>
+  本報表由 NetFlow 異常流量偵測系統自動產生，僅供資安分析參考。
+</footer>
+
+<script>
+/* --- 內嵌資料 --- */
+const DETAIL_DATA = {{ detail_json|safe }};
+let currentPage = 1;
+let pageSize = 50;
+let sortKey = "risk_score";
+let sortAsc = false;
+let filtered = DETAIL_DATA.slice();
+
+function levelBadge(l){ return `<span class="badge badge-${l}">${l}</span>`; }
+function classTag(c){ return `<span class="class-tag tag-${c}">${c}</span>`; }
+function progressBar(v, color){
+  const w = Math.max(0, Math.min(100, v));
+  return `<div class="progress"><div class="bar" style="width:${w}%;background:${color}"></div><div class="text">${v.toFixed(1)}</div></div>`;
+}
+
+function applyFilter(){
+  const kw = document.getElementById("searchInput").value.trim().toLowerCase();
+  const lv = document.getElementById("levelFilter").value;
+  const cl = document.getElementById("classFilter").value;
+  filtered = DETAIL_DATA.filter(r=>{
+    if(lv && r.risk_level !== lv) return false;
+    if(cl && r.classification !== cl) return false;
+    if(kw){
+      const blob = `${r.src_ip} ${r.dst_ip} ${r.port_proto} ${r.classification} ${r.reason}`.toLowerCase();
+      if(!blob.includes(kw)) return false;
+    }
+    return true;
+  });
+  sortData();
+  currentPage = 1;
+  render();
+}
+
+function sortData(){
+  filtered.sort((a,b)=>{
+    let x=a[sortKey], y=b[sortKey];
+    if(typeof x === "string"){ x=x.toLowerCase(); y=y.toLowerCase(); }
+    if(x<y) return sortAsc?-1:1;
+    if(x>y) return sortAsc?1:-1;
+    return 0;
+  });
+}
+
+function render(){
+  const tbody = document.getElementById("detailBody");
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total/pageSize));
+  if(currentPage>pages) currentPage = pages;
+  const start = (currentPage-1)*pageSize;
+  const rows = filtered.slice(start, start+pageSize);
+
+  tbody.innerHTML = rows.map((r,i)=>{
+    const idx = start+i+1;
+    const detailId = `d-${r.idx}`;
+    const detailContent = `
+      <tr class="detail-row" id="${detailId}" style="display:none">
+        <td colspan="12">
+          <b>Top SHAP 特徵：</b>
+          <pre>${(r.top_features||[]).map(f=>`  ${f.feature} | shap=${f.shap} | original=${f.original_value} | scaled=${f.scaled_value}`).join("\n")}</pre>
+          <b>完整聚合特徵：</b>
+          <pre>${JSON.stringify(r.raw||{}, null, 2)}</pre>
+        </td>
+      </tr>`;
+    return `
+      <tr>
+        <td>${idx}</td>
+        <td>${r.timestamp}</td>
+        <td>${r.src_ip}</td>
+        <td>${r.dst_ip}</td>
+        <td>${r.port_proto}</td>
+        <td>${classTag(r.classification)}</td>
+        <td>${progressBar(r.risk_score, r.risk_color)}</td>
+        <td>${levelBadge(r.risk_level)}</td>
+        <td>${r.anomaly_score.toFixed(3)}</td>
+        <td>${r.consensus}</td>
+        <td>${r.reason}</td>
+        <td><a class="expand" onclick="toggleDetail('${detailId}')">展開</a></td>
+      </tr>
+      ${detailContent}
+    `;
+  }).join("");
+
+  document.getElementById("pageInfo").textContent = `第 ${currentPage} / ${pages} 頁（共 ${total} 筆）`;
+  document.getElementById("rowInfo").textContent = `目前顯示 ${rows.length} / ${total} 筆`;
+  document.getElementById("prevBtn").disabled = (currentPage<=1);
+  document.getElementById("nextBtn").disabled = (currentPage>=pages);
+}
+
+function toggleDetail(id){
+  const el = document.getElementById(id);
+  if(el) el.style.display = (el.style.display==="none")?"":"none";
+}
+
+function exportCSV(){
+  const cols = ["idx","timestamp","src_ip","dst_ip","port_proto","classification",
+                "risk_score","risk_level","anomaly_score","consensus","reason"];
+  const header = cols.join(",");
+  const body = filtered.map(r=>cols.map(c=>{
+    const v = (r[c]===null||r[c]===undefined)?"":r[c];
+    const s = String(v).replaceAll('"','""');
+    return `"${s}"`;
+  }).join(",")).join("\n");
+  const blob = new Blob(["\ufeff"+header+"\n"+body], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "anomaly_filtered.csv";
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+/* 事件綁定 */
+document.getElementById("searchInput").addEventListener("input", applyFilter);
+document.getElementById("levelFilter").addEventListener("change", applyFilter);
+document.getElementById("classFilter").addEventListener("change", applyFilter);
+document.getElementById("pageSize").addEventListener("change", e=>{
+  pageSize = parseInt(e.target.value,10); currentPage=1; render();
+});
+document.getElementById("prevBtn").addEventListener("click", ()=>{ currentPage--; render(); });
+document.getElementById("nextBtn").addEventListener("click", ()=>{ currentPage++; render(); });
+document.querySelectorAll("#detailTable thead th").forEach(th=>{
+  const key = th.dataset.key;
+  if(!key) return;
+  th.addEventListener("click", ()=>{
+    if(sortKey===key) sortAsc=!sortAsc;
+    else { sortKey=key; sortAsc=false; }
+    sortData(); render();
+  });
+});
+
+/* 初始 */
+sortData();
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+.env
+
+# 專案輸出（重跑即可產生，不入版控）
+Source/*.csv
+Source/*.nfdump
+Source/*.ipfix
+html/*.html
+result/*.csv
+result/*.json
+result/logs/
+result/models/
+
+# IDE / 系統
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# 暫存
+*.log
+*.tmp
+run_output.txt
