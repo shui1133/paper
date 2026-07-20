@@ -16,13 +16,15 @@ NetFlow 異常流量偵測系統進入點。
     9. 產出 HTML / CSV / JSON 報表
 
 CLI:
-    python main.py --input Source --output result
+    python main.py                         # 分析 Source/netflow.csv
+    python main.py --input path/to/x.csv   # 指定其他檔案
     python main.py --sample                # 產生模擬資料後直接分析
 """
 from __future__ import annotations
 
 import argparse
 import logging
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -71,6 +73,31 @@ def run_pipeline(input_path: str, use_sample: bool = False) -> None:
     logger = setup_logging()
     logger.info(f"CONFIG: window={CONFIG.window_minutes}min, aggregation={CONFIG.use_aggregation}, "
                 f"contamination={CONFIG.iforest_contamination}, alert_percentile={CONFIG.alert_percentile}")
+
+    # 清除 result 目錄內容（保留目錄結構）
+    logger.info("清除舊結果檔案...")
+    for item in RESULT_DIR.glob("*"):
+        if item.name not in (".gitkeep", "logs", "models"):
+            try:
+                if item.is_dir():
+                    shutil.rmtree(item)
+                else:
+                    item.unlink()
+            except (OSError, PermissionError) as e:
+                logger.warning(f"無法刪除 {item}：{e}")
+    
+    # 清除舊的 CSV 和 JSON 報表檔案（但保留 models）
+    for pattern in ("*.csv", "*.json"):
+        for f in RESULT_DIR.glob(pattern):
+            try:
+                f.unlink()
+            except (OSError, PermissionError):
+                pass
+    
+    # 重新確保必要目錄存在
+    from config import MODEL_DIR, LOG_DIR
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
 
     try:
         # 0. 產生模擬資料（可選）
@@ -236,7 +263,7 @@ def run_pipeline(input_path: str, use_sample: bool = False) -> None:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="NetFlow 異常流量偵測與分析系統")
     p.add_argument("--input", "-i", default=str(CONFIG.input_path),
-                   help="輸入 CSV 檔案或資料夾（預設：./Source）")
+                   help="輸入 NetFlow CSV 檔案（預設：./Source/netflow.csv）")
     p.add_argument("--output", "-o", default=str(RESULT_DIR),
                    help="輸出目錄（HTML 於 ./html，其餘於此路徑；預設：./result）")
     p.add_argument("--sample", action="store_true",

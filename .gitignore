@@ -12,7 +12,9 @@ venv/
 Source/*.csv
 Source/*.nfdump
 Source/*.ipfix
+Source/*.json
 html/*.html
+index.html
 result/*.csv
 result/*.json
 result/logs/

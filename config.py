@@ -95,7 +95,7 @@ class Config:
     """系統主要設定（dataclass），可依需求覆寫。"""
 
     # ----- 資料載入 -----
-    input_path: str = str(SOURCE_DIR)
+    input_path: str = str(SOURCE_DIR / "netflow.csv")  # 僅分析此檔案
     file_format: str = "csv"              # csv / nfdump / ipfix (擴充介面)
     chunksize: int = 200_000              # 大檔案分批讀取
     encoding: str = "utf-8"
